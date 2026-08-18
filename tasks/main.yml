@@ -1,30 +1,319 @@
 ---
-## These are just examples - replace with your tasks
-- name: Debug
-  ansible.builtin.debug:
-    var: ludus_dns_server
+- name: Install and configure KasmVNC
+  become: true
+  block:
+    - name: Validate the target and role variables
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - ansible_distribution_release in ludus_kasmvnc_packages
+          - ansible_architecture in ['x86_64', 'amd64']
+          - ansible_service_mgr == "systemd"
+          - ludus_kasmvnc_os_user is match('^[a-z_][a-z0-9_-]*[$]?$')
+          - ludus_kasmvnc_username | length > 0
+          - ludus_kasmvnc_password | string | length >= 6
+          - ludus_kasmvnc_password | string | length <= 128
+          - ludus_kasmvnc_display | int >= 1
+          - ludus_kasmvnc_display | int <= 99
+          - ludus_kasmvnc_websocket_port | int >= 1
+          - ludus_kasmvnc_websocket_port | int <= 65535
+          - ludus_kasmvnc_desktop_environment in ['gnome', 'mate', 'xfce', 'lxde', 'lxqt', 'kde', 'cinnamon']
+        fail_msg: >-
+          ludus_kasmvnc supports 64-bit x86 Ubuntu Jammy and Noble with
+          systemd. The Kasm password must be 6-128 characters and the desktop,
+          display, and listener port must use supported values.
 
-- name: Message
-  ansible.builtin.debug:
-    msg: Put your ansible tasks here
+    - name: Look up the KasmVNC Linux account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ ludus_kasmvnc_os_user }}"
+        fail_key: false
 
-- name: General purpose caching downloader example (Windows)
-  ansible.builtin.include_tasks:
-    file: download_file.yml
-  vars:
-    ludus_download_file_name: adkwinpesetup.exe
-    ludus_download_file_url: https://download.microsoft.com/download/0/1/C/01CC78AA-B53B-4884-B7EA-74F2878AA79F/adk/adksetup.exe
-    ludus_download_file_host_path: "C:\\ludus\\sccm"
-    # Only use checksums for files that do not update!
-    ludus_download_file_checksum: "sha256:666c4b0813e80ff52b564b4d261e26d1e6e48023164a26a684bff24d12dc2a78"
+    - name: Require the KasmVNC Linux account to exist
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd[ludus_kasmvnc_os_user] is defined
+        fail_msg: >-
+          The Linux account {{ ludus_kasmvnc_os_user }} does not exist. Set
+          ludus_kasmvnc_os_user to an existing non-root workstation account.
 
-- name: General purpose caching downloader example (Linux)
-  ansible.builtin.include_tasks:
-    file: download_file.yml
-  vars:
-    ludus_download_file_name: elastic-agent-8.13.1-linux-x86_64.tar.gz
-    ludus_download_file_url: https://artifacts.elastic.co/downloads/beats/elastic-agent/elastic-agent-8.13.1-linux-x86_64.tar.gz
-    ludus_download_file_host_path: /opt/elastic
-    # Only use checksums for files that do not update!
-    ludus_download_file_checksum: "sha512:a91a09124eacfdce9cb8d6876ae2896ad0f0682ca8e112ccf2ec5660f3ec4db96b230869f5dc5011136a15d2882a58b71e45775843f31c282ee8c8db9524a27f"
-## Replace above with your tasks
+    - name: Record the KasmVNC account paths and package metadata
+      ansible.builtin.set_fact:
+        ludus_kasmvnc_os_user_uid: >-
+          {{ ansible_facts.getent_passwd[ludus_kasmvnc_os_user][1] }}
+        ludus_kasmvnc_os_user_home: >-
+          {{ ansible_facts.getent_passwd[ludus_kasmvnc_os_user][4] }}
+        ludus_kasmvnc_package: >-
+          {{ ludus_kasmvnc_packages[ansible_distribution_release] }}
+
+    - name: Install KasmVNC runtime prerequisites
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - dbus-x11
+          - ssl-cert
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Cache and copy the KasmVNC release package
+      ansible.builtin.include_tasks:
+        file: download_file.yml
+      vars:
+        role_name: ludus_kasmvnc
+        ludus_download_file_name: "{{ ludus_kasmvnc_package.filename }}"
+        ludus_download_file_url: >-
+          {{ ludus_kasmvnc_release_base_url }}/{{ ludus_kasmvnc_package.filename }}
+        ludus_download_file_checksum: "{{ ludus_kasmvnc_package.checksum }}"
+        ludus_download_file_host_path: "{{ ludus_kasmvnc_package_cache_path }}"
+
+    - name: Install the KasmVNC release package
+      ansible.builtin.apt:
+        deb: >-
+          {{ ludus_kasmvnc_package_cache_path }}/{{ ludus_kasmvnc_package.filename }}
+        state: present
+
+    - name: Grant the Linux account access to the TLS private key
+      ansible.builtin.user:
+        name: "{{ ludus_kasmvnc_os_user }}"
+        groups:
+          - ssl-cert
+        append: true
+        state: present
+      notify: Restart KasmVNC
+
+    - name: Ensure the KasmVNC TLS directory exists
+      ansible.builtin.file:
+        path: "{{ ludus_kasmvnc_ssl_key | dirname }}"
+        state: directory
+        owner: root
+        group: "{{ ludus_kasmvnc_os_user }}"
+        mode: "0750"
+      when:
+        - ludus_kasmvnc_require_ssl | bool
+        - ludus_kasmvnc_manage_self_signed_certificate | bool
+
+    - name: Check the configured KasmVNC TLS certificate
+      ansible.builtin.stat:
+        path: "{{ ludus_kasmvnc_ssl_certificate }}"
+      register: ludus_kasmvnc_tls_certificate_file
+      when: ludus_kasmvnc_require_ssl | bool
+
+    - name: Check the configured KasmVNC TLS private key
+      ansible.builtin.stat:
+        path: "{{ ludus_kasmvnc_ssl_key }}"
+      register: ludus_kasmvnc_tls_key_file
+      when: ludus_kasmvnc_require_ssl | bool
+
+    - name: Create a self-signed KasmVNC TLS certificate
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - req
+          - -x509
+          - -nodes
+          - -newkey
+          - rsa:2048
+          - -days
+          - "3650"
+          - -subj
+          - "/CN={{ ansible_fqdn | default(ansible_hostname) }}"
+          - -keyout
+          - "{{ ludus_kasmvnc_ssl_key }}"
+          - -out
+          - "{{ ludus_kasmvnc_ssl_certificate }}"
+      when:
+        - ludus_kasmvnc_require_ssl | bool
+        - ludus_kasmvnc_manage_self_signed_certificate | bool
+        - >-
+          not ludus_kasmvnc_tls_certificate_file.stat.exists
+          or not ludus_kasmvnc_tls_key_file.stat.exists
+      notify: Restart KasmVNC
+
+    - name: Require externally managed KasmVNC TLS files to exist
+      ansible.builtin.assert:
+        that:
+          - ludus_kasmvnc_tls_certificate_file.stat.exists
+          - ludus_kasmvnc_tls_certificate_file.stat.isreg
+          - ludus_kasmvnc_tls_key_file.stat.exists
+          - ludus_kasmvnc_tls_key_file.stat.isreg
+        fail_msg: >-
+          The configured KasmVNC TLS certificate and key must be regular files
+          when ludus_kasmvnc_manage_self_signed_certificate is false.
+      when:
+        - ludus_kasmvnc_require_ssl | bool
+        - not ludus_kasmvnc_manage_self_signed_certificate | bool
+
+    - name: Protect the KasmVNC TLS private key
+      ansible.builtin.file:
+        path: "{{ ludus_kasmvnc_ssl_key }}"
+        state: file
+        owner: root
+        group: "{{ ludus_kasmvnc_os_user }}"
+        mode: "0640"
+      when:
+        - ludus_kasmvnc_require_ssl | bool
+        - ludus_kasmvnc_manage_self_signed_certificate | bool
+
+    - name: Set permissions on the KasmVNC TLS certificate
+      ansible.builtin.file:
+        path: "{{ ludus_kasmvnc_ssl_certificate }}"
+        state: file
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - ludus_kasmvnc_require_ssl | bool
+        - ludus_kasmvnc_manage_self_signed_certificate | bool
+
+    - name: Create the KasmVNC user directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ ludus_kasmvnc_os_user }}"
+        group: "{{ ludus_kasmvnc_os_user }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - path: "{{ ludus_kasmvnc_os_user_home }}/.vnc"
+          mode: "0700"
+        - path: "{{ ludus_kasmvnc_os_user_home }}/.config"
+          mode: "0750"
+        - path: "{{ ludus_kasmvnc_os_user_home }}/.config/systemd"
+          mode: "0750"
+        - path: "{{ ludus_kasmvnc_os_user_home }}/.config/systemd/user"
+          mode: "0750"
+
+    - name: Configure the KasmVNC desktop startup
+      ansible.builtin.template:
+        src: xstartup.j2
+        dest: "{{ ludus_kasmvnc_os_user_home }}/.vnc/xstartup"
+        owner: "{{ ludus_kasmvnc_os_user }}"
+        group: "{{ ludus_kasmvnc_os_user }}"
+        mode: "0750"
+      notify: Restart KasmVNC
+
+    - name: Record that the desktop environment is configured
+      ansible.builtin.copy:
+        content: "managed by ludus_kasmvnc\n"
+        dest: "{{ ludus_kasmvnc_os_user_home }}/.vnc/.de-was-selected"
+        owner: "{{ ludus_kasmvnc_os_user }}"
+        group: "{{ ludus_kasmvnc_os_user }}"
+        mode: "0600"
+
+    - name: Configure the KasmVNC session
+      ansible.builtin.template:
+        src: kasmvnc.yaml.j2
+        dest: "{{ ludus_kasmvnc_os_user_home }}/.vnc/kasmvnc.yaml"
+        owner: "{{ ludus_kasmvnc_os_user }}"
+        group: "{{ ludus_kasmvnc_os_user }}"
+        mode: "0600"
+      notify: Restart KasmVNC
+
+    - name: Check the managed credential fingerprint
+      ansible.builtin.stat:
+        path: >-
+          {{ ludus_kasmvnc_os_user_home }}/.vnc/.ludus-kasmvnc-credential-sha256
+      register: ludus_kasmvnc_credential_fingerprint_file
+
+    - name: Read the managed credential fingerprint
+      ansible.builtin.slurp:
+        src: >-
+          {{ ludus_kasmvnc_os_user_home }}/.vnc/.ludus-kasmvnc-credential-sha256
+      register: ludus_kasmvnc_credential_fingerprint_slurp
+      when: ludus_kasmvnc_credential_fingerprint_file.stat.exists
+      no_log: true
+
+    - name: Calculate the desired credential fingerprint
+      ansible.builtin.set_fact:
+        ludus_kasmvnc_desired_credential_fingerprint: >-
+          {{ (ludus_kasmvnc_username ~ '\n' ~ ludus_kasmvnc_password) | hash('sha256') }}
+        ludus_kasmvnc_current_credential_fingerprint: >-
+          {{ (ludus_kasmvnc_credential_fingerprint_slurp.content | b64decode | trim)
+             if ludus_kasmvnc_credential_fingerprint_file.stat.exists else '' }}
+      no_log: true
+
+    - name: Create or rotate the KasmVNC browser credential
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/kasmvncpasswd
+          - -u
+          - "{{ ludus_kasmvnc_username }}"
+          - -wo
+        stdin: "{{ ludus_kasmvnc_password }}\n{{ ludus_kasmvnc_password }}\n"
+        stdin_add_newline: false
+      become_user: "{{ ludus_kasmvnc_os_user }}"
+      when: >-
+        ludus_kasmvnc_current_credential_fingerprint
+        != ludus_kasmvnc_desired_credential_fingerprint
+      notify: Restart KasmVNC
+      no_log: true
+
+    - name: Persist the managed credential fingerprint
+      ansible.builtin.copy:
+        content: "{{ ludus_kasmvnc_desired_credential_fingerprint }}\n"
+        dest: >-
+          {{ ludus_kasmvnc_os_user_home }}/.vnc/.ludus-kasmvnc-credential-sha256
+        owner: "{{ ludus_kasmvnc_os_user }}"
+        group: "{{ ludus_kasmvnc_os_user }}"
+        mode: "0600"
+      when: >-
+        ludus_kasmvnc_current_credential_fingerprint
+        != ludus_kasmvnc_desired_credential_fingerprint
+      no_log: true
+
+    - name: Check whether lingering is enabled for the Linux account
+      ansible.builtin.command:
+        argv:
+          - loginctl
+          - show-user
+          - "{{ ludus_kasmvnc_os_user }}"
+          - --property=Linger
+          - --value
+      register: ludus_kasmvnc_linger_status
+      changed_when: false
+
+    - name: Enable the user service manager at boot
+      ansible.builtin.command:
+        argv:
+          - loginctl
+          - enable-linger
+          - "{{ ludus_kasmvnc_os_user }}"
+      when: ludus_kasmvnc_linger_status.stdout | trim != 'yes'
+      notify: Restart KasmVNC
+
+    - name: Ensure the user service manager is running
+      ansible.builtin.systemd_service:
+        name: "user@{{ ludus_kasmvnc_os_user_uid }}.service"
+        state: started
+
+    - name: Enable and start the KasmVNC user service
+      ansible.builtin.systemd_service:
+        name: "kasmvncserver@:{{ ludus_kasmvnc_display }}.service"
+        scope: user
+        daemon_reload: true
+        enabled: true
+        state: started
+      become_user: "{{ ludus_kasmvnc_os_user }}"
+      environment:
+        HOME: "{{ ludus_kasmvnc_os_user_home }}"
+        XDG_RUNTIME_DIR: "/run/user/{{ ludus_kasmvnc_os_user_uid }}"
+        DBUS_SESSION_BUS_ADDRESS: >-
+          unix:path=/run/user/{{ ludus_kasmvnc_os_user_uid }}/bus
+
+    - name: Apply pending KasmVNC restarts before validation
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verify the authenticated KasmVNC web endpoint
+      ansible.builtin.uri:
+        url: >-
+          {{ 'https' if ludus_kasmvnc_require_ssl else 'http' }}://127.0.0.1:{{ ludus_kasmvnc_websocket_port }}/
+        url_username: "{{ ludus_kasmvnc_username }}"
+        url_password: "{{ ludus_kasmvnc_password }}"
+        force_basic_auth: true
+        validate_certs: false
+        status_code: 200
+      register: ludus_kasmvnc_healthcheck
+      retries: "{{ ludus_kasmvnc_healthcheck_retries }}"
+      delay: "{{ ludus_kasmvnc_healthcheck_delay }}"
+      until: ludus_kasmvnc_healthcheck.status == 200
+      no_log: true

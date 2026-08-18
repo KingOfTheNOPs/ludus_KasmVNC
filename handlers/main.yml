@@ -1,0 +1,14 @@
+---
+- name: Restart KasmVNC
+  ansible.builtin.systemd_service:
+    name: "kasmvncserver@:{{ ludus_kasmvnc_display }}.service"
+    scope: user
+    daemon_reload: true
+    state: restarted
+  become: true
+  become_user: "{{ ludus_kasmvnc_os_user }}"
+  environment:
+    HOME: "{{ ludus_kasmvnc_os_user_home }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ ludus_kasmvnc_os_user_uid }}"
+    DBUS_SESSION_BUS_ADDRESS: >-
+      unix:path=/run/user/{{ ludus_kasmvnc_os_user_uid }}/bus

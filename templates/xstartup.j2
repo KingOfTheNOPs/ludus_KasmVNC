@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+{% if ludus_kasmvnc_desktop_environment == 'gnome' %}
+XDG_CURRENT_DESKTOP=GNOME exec dbus-launch --exit-with-session /usr/bin/gnome-session
+{% elif ludus_kasmvnc_desktop_environment == 'mate' %}
+XDG_CURRENT_DESKTOP=MATE exec dbus-launch --exit-with-session mate-session
+{% elif ludus_kasmvnc_desktop_environment == 'xfce' %}
+exec xfce4-session
+{% elif ludus_kasmvnc_desktop_environment == 'lxde' %}
+exec lxsession
+{% elif ludus_kasmvnc_desktop_environment == 'lxqt' %}
+exec startlxqt
+{% elif ludus_kasmvnc_desktop_environment == 'kde' %}
+exec startkde
+{% elif ludus_kasmvnc_desktop_environment == 'cinnamon' %}
+exec cinnamon-session
+{% endif %}

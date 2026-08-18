@@ -1,0 +1,20 @@
+---
+desktop:
+  resolution:
+    width: {{ ludus_kasmvnc_resolution_width }}
+    height: {{ ludus_kasmvnc_resolution_height }}
+  allow_resize: {{ ludus_kasmvnc_allow_resize | bool | lower }}
+
+network:
+  protocol: http
+  interface: {{ ludus_kasmvnc_listen_interface }}
+  websocket_port: {{ ludus_kasmvnc_websocket_port }}
+  use_ipv4: true
+  use_ipv6: {{ ludus_kasmvnc_use_ipv6 | bool | lower }}
+  ssl:
+    pem_certificate: {{ ludus_kasmvnc_ssl_certificate }}
+    pem_key: {{ ludus_kasmvnc_ssl_key }}
+    require_ssl: {{ ludus_kasmvnc_require_ssl | bool | lower }}
+
+command_line:
+  prompt: false

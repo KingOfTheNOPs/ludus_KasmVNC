@@ -28,6 +28,7 @@
 
 - name: Get file if needed
   run_once: true
+  become: false
   block:
     - name: "Create directory on Ludus host if it doesn't exist: {{ ludus_install_path | default('/opt/ludus') }}/resources/{{ role_name }}"
       ansible.builtin.file:
@@ -64,18 +65,21 @@
   ansible.windows.win_file:
     path: "{{ ludus_download_file_host_path }}"
     state: directory
+  become: true
   when: ansible_os_family == "Windows"
 
 - name: Check if file exists on VM (Windows)
   ansible.windows.win_stat:
     path: "{{ ludus_download_file_host_path }}\\{{ ludus_download_file_name }}"
   register: file_host_check_windows
+  become: true
   when: ansible_os_family == "Windows"
 
 - name: Copy file to windows VM (Windows)
   ansible.windows.win_copy:
     src: "{{ ludus_install_path | default('/opt/ludus') }}/resources/{{ role_name }}/{{ ludus_download_file_name }}"
     dest: "{{ ludus_download_file_host_path }}\\{{ ludus_download_file_name }}"
+  become: true
   when: ansible_os_family == "Windows" and not file_host_check_windows.stat.exists
 
 - name: Create directory on VM if it doesn't exist (Linux/macOS)
@@ -83,16 +87,19 @@
     path: "{{ ludus_download_file_host_path }}"
     state: directory
     mode: "0755"
+  become: true
   when: not ansible_os_family == "Windows"
 
 - name: Check if file exists on VM (Linux/macOS)
   ansible.builtin.stat:
     path: "{{ ludus_download_file_host_path }}/{{ ludus_download_file_name }}"
   register: file_host_check_linux
+  become: true
   when: not ansible_os_family == "Windows"
 
-- name: Copy file to windows VM (Linux/macOS)
+- name: Copy file to Linux or macOS VM
   ansible.builtin.copy:
     src: "{{ ludus_install_path | default('/opt/ludus') }}/resources/{{ role_name }}/{{ ludus_download_file_name }}"
     dest: "{{ ludus_download_file_host_path }}/{{ ludus_download_file_name }}"
+  become: true
   when: not ansible_os_family == "Windows" and not file_host_check_linux.stat.exists

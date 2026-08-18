@@ -1,68 +1,99 @@
-# README
+# Ansible Role: Ludus KasmVNC
 
-This template includes a task yml for caching downloads to the Ludus host (download_file.yml) as well as GitHub action to push the role to Ansible Galaxy when a tag is created in git. You'll need to get a [Galaxy token](https://galaxy.ansible.com/ui/token/) and set it as `GALAXY_API_KEY` in [Github Secrets](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions#creating-secrets-for-a-repository) for the Ansible Galaxy deployment to work correctly.
-
-Remove this section, and replace all `{{ variable }}` strings. Write your tasks in `./tasks/main.yml`
-
-# Ansible Role: {{ Thing }} ([Ludus](https://ludus.cloud))
-
-An Ansible Role that installs [{{ Something }}](https://example.com) on {{ type of host }} and optionally configures [{{ Another Thing }}](https://example).
+An Ansible role for [Ludus](https://ludus.cloud) that installs and configures
+[KasmVNC](https://github.com/kasmtech/KasmVNC) on an Ubuntu workstation. It
+installs the distro-matched release package, creates a browser credential,
+configures the desktop session, and runs KasmVNC as a persistent systemd user
+service.
 
 > [!WARNING]
-> This is a warning about something in this role
+> The defaults use the intentionally weak lab credential `localuser:password`
+> and a locally generated self-signed TLS certificate. Change these values before using the
+> role outside an isolated Ludus lab.
 
 ## Requirements
 
-None.
+- Ubuntu 22.04 (Jammy) or 24.04 (Noble), 64-bit x86
+- An existing non-root workstation account
+- systemd and internet access from the Ludus host
+- A supported desktop environment already installed on the VM
 
 ## Role Variables
 
-Available variables are listed below, along with default values (see `defaults/main.yml`):
+The defaults are suitable for the standard Ludus Ubuntu desktop template:
 
-    # This is a comment explaining the variable below
-    ludus_thing_variable1: true
+```yaml
+ludus_kasmvnc_version: "1.5.0"
+ludus_kasmvnc_os_user: localuser
+ludus_kasmvnc_username: localuser
+ludus_kasmvnc_password: password
+ludus_kasmvnc_desktop_environment: gnome
+ludus_kasmvnc_display: 1
+ludus_kasmvnc_websocket_port: 8444
+ludus_kasmvnc_listen_interface: 0.0.0.0
+ludus_kasmvnc_require_ssl: true
+ludus_kasmvnc_manage_self_signed_certificate: true
+ludus_kasmvnc_resolution_width: 1920
+ludus_kasmvnc_resolution_height: 1080
+```
 
-## Dependencies
-
-None.
+The supported values for `ludus_kasmvnc_desktop_environment` are `gnome`,
+`mate`, `xfce`, `lxde`, `lxqt`, `kde`, and `cinnamon`. The chosen desktop must
+already be installed. Changing the Kasm username or password rotates the
+managed browser credential on the next deployment. Set
+`ludus_kasmvnc_manage_self_signed_certificate: false` and provide readable
+`ludus_kasmvnc_ssl_certificate` and `ludus_kasmvnc_ssl_key` paths to use an
+externally managed certificate.
 
 ## Example Playbook
 
 ```yaml
-- hosts: {{ thing }}_hosts
+---
+- name: Install KasmVNC
+  hosts: ubuntu_workstations
   roles:
-    - {{ your github username }}.{{ this repo name }}
+    - ludus_kasmvnc
   vars:
-    {{ role vars here }}
+    ludus_kasmvnc_os_user: localuser
+    ludus_kasmvnc_username: localuser
+    ludus_kasmvnc_password: password
 ```
 
 ## Example Ludus Range Config
 
 ```yaml
 ludus:
-  - vm_name: "{{ range_id }}-ad-dc-win2022-server-x64-1"
-    hostname: "{{ range_id }}-DC01-2022"
-    template: win2022-server-x64-template
-    vlan: 10
-    ip_last_octet: 11
-    ram_gb: 6
+  - vm_name: "{{ range_id }}-ubuntu"
+    hostname: "{{ range_id }}-ubuntu"
+    template: ubuntu-24.04-x64-desktop-template
+    vlan: 99
+    ip_last_octet: 30
+    ram_gb: 8
     cpus: 4
-    windows:
-      sysprep: true
-    domain:
-      fqdn: ludus.domain
-      role: primary-dc
+    linux: true
     roles:
-      - {{ your github username }}.{{ this repo name }}
+      - name: ludus_kasmvnc
     role_vars:
-      {{ example role var usage }}
+      ludus_kasmvnc_os_user: localuser
+      ludus_kasmvnc_username: localuser
+      ludus_kasmvnc_password: password
 ```
+
+After deployment, browse to `https://<workstation-ip>:8444` and accept the
+self-signed certificate. With the defaults, sign in as `localuser` with
+password `password`.
+
+## Upgrade Behavior
+
+Release packages are pinned by SHA-256. To change versions, update
+`ludus_kasmvnc_version` and the matching filename/checksum entries in
+`defaults/main.yml`. Existing desktop configuration is retained and the user
+service is restarted only when managed configuration or credentials change.
 
 ## License
 
-[//]: # (If you change the License type, be sure to change the actual LICENSE file as well)
 MIT
 
 ## Author Information
 
-This role was created by [{{Your Github Username}}](https://github.com/{{ your github username }}), for [Ludus](https://ludus.cloud/).
+Created by Andrew Gomez for [Ludus](https://ludus.cloud/).

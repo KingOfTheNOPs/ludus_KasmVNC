@@ -1,4 +1,39 @@
 ---
-# Role variables should all be prefaced with the name of the role to avoid
-# name conflicts with other roles
-ludus_thing_variable1: true
+# KasmVNC release packages. Checksums are from the release artifacts and keep
+# the Ludus host cache deterministic.
+ludus_kasmvnc_version: "1.5.0"
+ludus_kasmvnc_release_base_url: >-
+  https://github.com/kasmtech/KasmVNC/releases/download/v{{ ludus_kasmvnc_version }}
+ludus_kasmvnc_packages:
+  jammy:
+    filename: "kasmvncserver_jammy_{{ ludus_kasmvnc_version }}_amd64.deb"
+    checksum: "sha256:485c190b1d9269fc40fc7205f850ecf71292d737cdb5482e778f2e52f128cd8a"
+  noble:
+    filename: "kasmvncserver_noble_{{ ludus_kasmvnc_version }}_amd64.deb"
+    checksum: "sha256:f599fe02e2175b9817b6165f74a5d2bebdc73118dde9181ba3410963bed7ae1e"
+ludus_kasmvnc_package_cache_path: /var/cache/ludus_kasmvnc
+
+# Linux account that owns and runs the desktop session.
+ludus_kasmvnc_os_user: localuser
+
+# KasmVNC browser credential. This account is separate from the Linux account.
+ludus_kasmvnc_username: localuser
+ludus_kasmvnc_password: password
+
+# Session and listener configuration.
+ludus_kasmvnc_display: 1
+ludus_kasmvnc_desktop_environment: gnome
+ludus_kasmvnc_listen_interface: 0.0.0.0
+ludus_kasmvnc_websocket_port: 8444
+ludus_kasmvnc_use_ipv6: false
+ludus_kasmvnc_require_ssl: true
+ludus_kasmvnc_manage_self_signed_certificate: true
+ludus_kasmvnc_ssl_certificate: /etc/kasmvnc/ludus-kasmvnc.crt
+ludus_kasmvnc_ssl_key: /etc/kasmvnc/ludus-kasmvnc.key
+ludus_kasmvnc_resolution_width: 1920
+ludus_kasmvnc_resolution_height: 1080
+ludus_kasmvnc_allow_resize: true
+
+# Post-deployment validation.
+ludus_kasmvnc_healthcheck_retries: 30
+ludus_kasmvnc_healthcheck_delay: 2

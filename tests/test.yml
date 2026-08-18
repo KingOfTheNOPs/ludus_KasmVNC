@@ -1,0 +1,6 @@
+---
+- name: Test ludus_kasmvnc
+  hosts: all
+  become: true
+  roles:
+    - role: ludus_kasmvnc
