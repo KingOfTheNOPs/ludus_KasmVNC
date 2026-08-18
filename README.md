@@ -91,7 +91,10 @@ Release packages are pinned by SHA-256. To change versions, update
 service is restarted only when managed configuration or credentials change.
 Deployment validation checks both the authenticated web endpoint and the
 selected desktop process, so a crashed desktop session fails the role rather
-than presenting an unusable KasmVNC canvas.
+than presenting an unusable KasmVNC canvas. It also verifies that the desktop
+exports KasmVNC's Xauthority file and that an authenticated X11 client can
+connect, which keeps sandboxed applications such as Ubuntu's Firefox snap
+working inside the remote session.
 
 ## License
 

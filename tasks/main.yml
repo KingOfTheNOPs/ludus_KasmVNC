@@ -52,6 +52,7 @@
           - ca-certificates
           - dbus-x11
           - ssl-cert
+          - x11-utils
         state: present
         update_cache: true
         cache_valid_time: 3600
@@ -331,3 +332,34 @@
       retries: "{{ ludus_kasmvnc_healthcheck_retries }}"
       delay: "{{ ludus_kasmvnc_healthcheck_delay }}"
       until: ludus_kasmvnc_desktop_healthcheck.rc == 0
+
+    - name: Verify the desktop session exports X11 authorization
+      ansible.builtin.command:
+        argv:
+          - grep
+          - --null-data
+          - --fixed-strings
+          - --line-regexp
+          - "XAUTHORITY={{ ludus_kasmvnc_os_user_home }}/.Xauthority"
+          - >-
+            /proc/{{ ludus_kasmvnc_desktop_healthcheck.stdout_lines | first }}/environ
+      register: ludus_kasmvnc_xauthority_healthcheck
+      changed_when: false
+      retries: "{{ ludus_kasmvnc_healthcheck_retries }}"
+      delay: "{{ ludus_kasmvnc_healthcheck_delay }}"
+      until: ludus_kasmvnc_xauthority_healthcheck.rc == 0
+
+    - name: Verify an authenticated X11 client can connect
+      ansible.builtin.command:
+        argv:
+          - xdpyinfo
+      become_user: "{{ ludus_kasmvnc_os_user }}"
+      environment:
+        HOME: "{{ ludus_kasmvnc_os_user_home }}"
+        DISPLAY: ":{{ ludus_kasmvnc_display }}"
+        XAUTHORITY: "{{ ludus_kasmvnc_os_user_home }}/.Xauthority"
+      register: ludus_kasmvnc_x11_healthcheck
+      changed_when: false
+      retries: "{{ ludus_kasmvnc_healthcheck_retries }}"
+      delay: "{{ ludus_kasmvnc_healthcheck_delay }}"
+      until: ludus_kasmvnc_x11_healthcheck.rc == 0

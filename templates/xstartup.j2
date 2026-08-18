@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+# Xvnc uses this authority file for the display. Export it explicitly because
+# sandboxed desktop applications such as the Ubuntu Firefox snap cannot rely on
+# the usual implicit ~/.Xauthority lookup after their environment is remapped.
+export XAUTHORITY="${HOME}/.Xauthority"
+
 {% if ludus_kasmvnc_desktop_environment == 'gnome' %}
 unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11
