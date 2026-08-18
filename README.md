@@ -96,6 +96,16 @@ exports KasmVNC's Xauthority file and that an authenticated X11 client can
 connect, which keeps sandboxed applications such as Ubuntu's Firefox snap
 working inside the remote session.
 
+Keyboard input uses KasmVNC's raw keyboard mode by default, matching the Ludus
+Kali template so input is delivered correctly to desktop authentication and
+lock-screen prompts. Set `ludus_kasmvnc_raw_keyboard: false` when the client
+keyboard layout must be mapped instead of using the server layout.
+
+GNOME screen locking is disabled by default for the managed remote session,
+because KasmVNC's authenticated web endpoint is the access boundary and GNOME
+secure prompts are unreliable in headless sessions. Set
+`ludus_kasmvnc_disable_desktop_lock: false` to retain normal GNOME locking.
+
 ## License
 
 MIT

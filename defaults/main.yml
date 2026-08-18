@@ -41,6 +41,9 @@ ludus_kasmvnc_ssl_key: /etc/kasmvnc/ludus-kasmvnc.key
 ludus_kasmvnc_resolution_width: 1920
 ludus_kasmvnc_resolution_height: 1080
 ludus_kasmvnc_allow_resize: true
+ludus_kasmvnc_raw_keyboard: true
+ludus_kasmvnc_ignore_numlock: false
+ludus_kasmvnc_disable_desktop_lock: true
 
 # Post-deployment validation.
 ludus_kasmvnc_healthcheck_retries: 30

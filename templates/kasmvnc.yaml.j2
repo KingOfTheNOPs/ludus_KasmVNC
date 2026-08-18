@@ -5,6 +5,26 @@ desktop:
     height: {{ ludus_kasmvnc_resolution_height }}
   allow_resize: {{ ludus_kasmvnc_allow_resize | bool | lower }}
 
+# Match the Ludus Kali template so browser key events are sent directly to the
+# server-side keyboard layout, including at desktop lock and authentication
+# prompts.
+keyboard:
+  remap_keys:
+  ignore_numlock: {{ ludus_kasmvnc_ignore_numlock | bool | lower }}
+  raw_keyboard: {{ ludus_kasmvnc_raw_keyboard | bool | lower }}
+
+pointer:
+  enabled: true
+
+user_session:
+  idle_timeout: never
+
+server:
+  auto_shutdown:
+    no_user_session_timeout: never
+    active_user_session_timeout: never
+    inactive_user_session_timeout: never
+
 network:
   protocol: http
   interface: {{ ludus_kasmvnc_listen_interface }}
