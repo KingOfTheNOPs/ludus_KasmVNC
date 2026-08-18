@@ -2,7 +2,22 @@
 set -eu
 
 {% if ludus_kasmvnc_desktop_environment == 'gnome' %}
-XDG_CURRENT_DESKTOP=GNOME exec dbus-launch --exit-with-session /usr/bin/gnome-session
+unset WAYLAND_DISPLAY
+export XDG_SESSION_TYPE=x11
+export XDG_SESSION_DESKTOP=ubuntu
+export XDG_CURRENT_DESKTOP=ubuntu:GNOME
+export DESKTOP_SESSION=ubuntu
+export GDK_BACKEND=x11
+export QT_QPA_PLATFORM=xcb
+export LIBGL_ALWAYS_SOFTWARE=1
+
+# KasmVNC runs as a systemd user service, so reuse that user's D-Bus rather
+# than starting an isolated bus that cannot reach org.freedesktop.systemd1.
+systemctl --user import-environment \
+  DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE
+dbus-update-activation-environment --systemd \
+  DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE
+exec /usr/bin/gnome-session --session=ubuntu
 {% elif ludus_kasmvnc_desktop_environment == 'mate' %}
 XDG_CURRENT_DESKTOP=MATE exec dbus-launch --exit-with-session mate-session
 {% elif ludus_kasmvnc_desktop_environment == 'xfce' %}

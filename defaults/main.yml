@@ -23,6 +23,14 @@ ludus_kasmvnc_password: password
 # Session and listener configuration.
 ludus_kasmvnc_display: 1
 ludus_kasmvnc_desktop_environment: gnome
+ludus_kasmvnc_desktop_process_names:
+  gnome: gnome-shell
+  mate: mate-session
+  xfce: xfce4-session
+  lxde: lxsession
+  lxqt: lxqt-session
+  kde: plasmashell
+  cinnamon: cinnamon
 ludus_kasmvnc_listen_interface: 0.0.0.0
 ludus_kasmvnc_websocket_port: 8444
 ludus_kasmvnc_use_ipv6: false

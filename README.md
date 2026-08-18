@@ -89,6 +89,9 @@ Release packages are pinned by SHA-256. To change versions, update
 `ludus_kasmvnc_version` and the matching filename/checksum entries in
 `defaults/main.yml`. Existing desktop configuration is retained and the user
 service is restarted only when managed configuration or credentials change.
+Deployment validation checks both the authenticated web endpoint and the
+selected desktop process, so a crashed desktop session fails the role rather
+than presenting an unusable KasmVNC canvas.
 
 ## License
 

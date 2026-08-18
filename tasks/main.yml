@@ -317,3 +317,17 @@
       delay: "{{ ludus_kasmvnc_healthcheck_delay }}"
       until: ludus_kasmvnc_healthcheck.status == 200
       no_log: true
+
+    - name: Verify the selected desktop session is running
+      ansible.builtin.command:
+        argv:
+          - pgrep
+          - --uid
+          - "{{ ludus_kasmvnc_os_user_uid }}"
+          - --exact
+          - "{{ ludus_kasmvnc_desktop_process_names[ludus_kasmvnc_desktop_environment] }}"
+      register: ludus_kasmvnc_desktop_healthcheck
+      changed_when: false
+      retries: "{{ ludus_kasmvnc_healthcheck_retries }}"
+      delay: "{{ ludus_kasmvnc_healthcheck_delay }}"
+      until: ludus_kasmvnc_desktop_healthcheck.rc == 0
